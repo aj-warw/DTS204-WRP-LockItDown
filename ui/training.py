@@ -3,7 +3,8 @@ from tkinter import messagebox
 
 from db import (
     get_all_courses,
-    get_user_enrolments
+    get_user_enrolments,
+    get_course
 )
 
 BACKGROUND_COLOUR = "#FFFFFF"
