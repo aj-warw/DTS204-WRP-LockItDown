@@ -72,7 +72,8 @@ class User:
     def is_active(self):
         return bool(self.__active) # checks the active attribute to check if a user is active and returns true or false
         
-
+    def is_locked(self):
+        return bool(self.__account_locked)
     # keeping properties private and making them read only
 
     @property
