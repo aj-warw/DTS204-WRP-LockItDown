@@ -602,6 +602,29 @@ def create_course(title, description, duration, points_reward):
 def get_course(course_id): # select and return a record of a course
     connection = get_connection()
 
+    def get_all_courses():
+    """
+    Retrieves all available training courses.
+    """
+    connection = get_connection()
+
+    try:
+        cursor = connection.execute("""
+            SELECT
+                course_id,
+                title,
+                description,
+                duration,
+                points_reward
+            FROM course
+            ORDER BY title ASC
+        """)
+
+        return cursor.fetchall()
+
+    finally:
+        connection.close()
+    
     try:
         cursor = connection.execute("""
             SELECT
