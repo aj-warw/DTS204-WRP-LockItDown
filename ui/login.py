@@ -181,24 +181,25 @@ def attempt_login(
             password_entry.focus_set()
             return
 
-        if user.must_change:
-            messagebox.showwarning(
-                "Password Change Required",
-                (
-                    "You must change your temporary password before "
-                    "continuing."
-                ),
-                parent=root
-            )
+if user.must_change:
+    from ui.set_password import open_set_password_page
 
-            # Page 3 will replace this temporary message with the
-            # first-time password-change interface.
-            set_status(
-                status_label,
-                "A new password must be set before access is granted.",
-                is_error=False
-            )
-            return
+    messagebox.showinfo(
+        "Password Change Required",
+        (
+            "You must create a new password before accessing "
+            "the platform."
+        ),
+        parent=root
+    )
+
+    root.destroy()
+
+    open_set_password_page(
+        user,
+        password
+    )
+    return
 
         # The Remember me setting is held by the interface for now.
         # Passwords are never stored by this page.
