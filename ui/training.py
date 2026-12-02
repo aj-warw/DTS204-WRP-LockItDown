@@ -305,9 +305,7 @@ def open_available_modules_page(user):
         background=BACKGROUND_COLOUR
     )
 
-# ---------------------------------------------------------
-# MY TRAINING PAGE
-# ---------------------------------------------------------
+# TRAINING PAGE
 
 def format_training_date(due_date):
     """
@@ -343,6 +341,41 @@ def get_status_colour(status):
 
     return SECONDARY_TEXT_COLOUR
 
+def open_assigned_course(root, user, course_id):
+    """
+    Temporary course-opening function.
+
+    This will be replaced by the dedicated lesson/course page when that
+    page is implemented.
+    """
+
+    try:
+        course = get_course(course_id)
+
+        if course is None:
+            messagebox.showerror(
+                "Course Error",
+                "The selected course could not be found.",
+                parent=root
+            )
+            return
+
+        messagebox.showinfo(
+            "Training Course",
+            (
+                f"{course.title}\n\n"
+                "The lesson interface for this course will open here "
+                "once the course content page has been implemented."
+            ),
+            parent=root
+        )
+
+    except Exception:
+        messagebox.showerror(
+            "Course Error",
+            "The selected course could not be opened.",
+            parent=root
+        )
 
 def open_my_training_page(user):
 
