@@ -33,15 +33,10 @@ def logout(root):
 
 
 def open_training(root, user):
-    """
-    Opens the employee training page once that page has been created.
-    """
+    from ui.training import open_my_training_page
 
-    messagebox.showinfo(
-        "My Training",
-        "The My Training page will be connected on the next relevant screen.",
-        parent=root
-    )
+    root.destroy()
+    open_my_training_page(user)
 
 
 def open_available_modules(root, user):
