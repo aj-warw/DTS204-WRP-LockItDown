@@ -1,12 +1,13 @@
 from db import initialise_database
-from ui.login import open_login_page
+from ui.welcome import open_welcome_page
 
 
-def main(): # initialise the database and open the login page
-
+def main():
+    # Create the database tables before opening the application
     initialise_database()
 
-    open_login_page()
+    # Open the welcome page
+    open_welcome_page()
 
 
 if __name__ == "__main__":
