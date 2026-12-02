@@ -452,21 +452,6 @@ def open_login_page():
         )
     )
 
-    first_time_button = tk.Button(
-        main_frame,
-        text="First time user? Set your password",
-        command=lambda: first_time_user(status_label),
-        font=("Arial", 9),
-        foreground=PRIMARY_PURPLE,
-        background=BACKGROUND_COLOUR,
-        activeforeground=DARK_PURPLE,
-        activebackground=BACKGROUND_COLOUR,
-        relief="flat",
-        borderwidth=0,
-        cursor="hand2"
-    )
-    first_time_button.pack(pady=(18, 0))
-
     # Pressing Enter submits the login form
     root.bind(
         "<Return>",
