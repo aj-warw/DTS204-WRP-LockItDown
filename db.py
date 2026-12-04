@@ -884,19 +884,48 @@ def create_enrolment(
 
 # READ
 
-def get_enrolment(enrolment_id): # select and return a record of an enrolment
+def get_enrolment(enrolment_id):
     connection = get_connection()
 
-    def get_user_enrolments(user_id):
-    
-    # Returns all training enrolments belonging to one user.
-    # Course information is included so the UI does not need to perform
-    # a separate database query for every enrolment. 
-        
-        connection = get_connection()
+    try:
+        cursor = connection.execute("""
+            SELECT
+                enrolment_id,
+                user_id,
+                course_id,
+                assigned_by,
+                due_date,
+                status,
+                progress_percent,
+                completed_at
+            FROM enrolment
+            WHERE enrolment_id = ?
+        """, (enrolment_id,))
 
-        try:
-            cursor = connection.execute("""
+        returned = cursor.fetchone()
+
+        if returned is None:
+            return None
+
+        return Enrolment(
+            enrolment_id=returned[0],
+            user_id=returned[1],
+            course_id=returned[2],
+            assigned_by=returned[3],
+            due_date=date.fromisoformat(returned[4]) if returned[4] else None,
+            status=returned[5],
+            progress_percent=returned[6],
+            completed_at=date.fromisoformat(returned[7]) if returned[7] else None
+        )
+
+    finally:
+        connection.close()
+
+def get_user_enrolments(user_id):
+    connection = get_connection()
+
+    try:
+        cursor = connection.execute("""
             SELECT
                 enrolment.enrolment_id,
                 enrolment.course_id,
@@ -912,18 +941,16 @@ def get_enrolment(enrolment_id): # select and return a record of an enrolment
             WHERE enrolment.user_id = ?
             ORDER BY
                 CASE
-                    WHEN enrolment.status = 'Completed' THEN 1
+                    WHEN enrolment.status IN ('Complete', 'Completed') THEN 1
                     ELSE 0
                 END,
                 enrolment.due_date ASC
-        """,
-            (user_id,))
+        """, (user_id,))
 
-            return cursor.fetchall()
+        return cursor.fetchall()
 
-        finally:
-            connection.close()
-
+    finally:
+        connection.close()
 
 def get_user_training_summary(user_id):
     """
@@ -991,40 +1018,7 @@ def get_user_rewards(user_id):
     finally:
         connection.close()
     
-    try:
-        cursor = connection.execute("""
-            SELECT
-                enrolment_id,
-                user_id,
-                course_id,
-                assigned_by,
-                due_date,
-                status,
-                progress_percent,
-                completed_at
-            FROM enrolment
-            WHERE enrolment_id = ?
-        """,
-        (enrolment_id,))
-
-        returned = cursor.fetchone()
-
-        if returned is None:
-            return None
-
-        return Enrolment(
-            enrolment_id=returned[0],
-            user_id=returned[1],
-            course_id=returned[2],
-            assigned_by=returned[3],
-            due_date=date.fromisoformat(returned[4]) if returned[4] else None,
-            status=returned[5],
-            progress_percent=returned[6],
-            completed_at=date.fromisoformat(returned[7]) if returned[7] else None
-        )
-
-    finally:
-        connection.close()
+    
 
 
 # UPDATE

@@ -161,54 +161,41 @@ def attempt_login(
     )
     root.update_idletasks()
 
-    try: 
-        user = authenticate_user(
-            email,
-            password
-        )
+    
+    try:
+        user = authenticate_user(email, password)
 
         if user is None:
             set_status(
                 status_label,
-                (
-                "The email or password is incorrect, or the account is inactive or locked. "
-                )
+                "The email or password is incorrect, or the account is inactive or locked."
             )
-
-        # Clear passwords after an unsuccessful attempt
-        password_entry.delete(0, tk.END)
-        password_entry.focus_set()
-        
+            password_entry.delete(0, tk.END)
+            password_entry.focus_set()
+            return
 
         if user.must_change:
             from ui.set_password import open_set_password_page
 
-        messagebox.showinfo(
-            "Password Change Required",
-            (
-                "You must create a new password before accessing "
-                "the platform."
-            ),
-            parent=root
+            messagebox.showinfo(
+                "Password Change Required",
+                "You must create a new password before accessing the platform.",
+                parent=root
+            )
+
+            password_entry.delete(0, tk.END)
+            root.destroy()
+            open_set_password_page(user, password)
+            return
+
+        password_entry.delete(0, tk.END)
+        route_user_to_dashboard(
+            user,
+            root,
+            status_label
         )
 
-        root.destroy()
 
-        open_set_password_page(
-            user,
-            password
-            )
-   
-
-        # The Remember me setting is held by the interface for now.
-        # Passwords are never stored by this page.
-        remember_me = remember_variable.get()
-
-        route_user_to_dashboard(
-                user,
-                root,
-                status_label
-            )
 
     except AttributeError as error:
         # Provides a clear development message if the User model does

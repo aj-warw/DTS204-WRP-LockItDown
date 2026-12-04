@@ -1,10 +1,9 @@
 import tkinter as tk
-from tkinter import messagebox
+from tkinter import ttk, messagebox
 
 from db import (
     get_all_courses,
     get_user_enrolments,
-    get_course
 )
 
 BACKGROUND_COLOUR = "#FFFFFF"
@@ -306,6 +305,241 @@ def open_available_modules_page(user):
         background=BACKGROUND_COLOUR
     )
 
+    # SIDEBAR
+
+    sidebar = tk.Frame(
+        root,
+        width=190,
+        background=SIDEBAR_COLOUR,
+        highlightbackground=BORDER_COLOUR,
+        highlightthickness=1
+    )
+
+    sidebar.pack(
+        side="left",
+        fill="y"
+    )
+
+    sidebar.pack_propagate(False)
+
+    role_label = tk.Label(
+        sidebar,
+        text="EMPLOYEE",
+        font=("Arial", 11, "bold"),
+        foreground=DARK_PURPLE,
+        background=SIDEBAR_COLOUR
+    )
+
+    role_label.pack(
+        anchor="w",
+        padx=22,
+        pady=(25, 15)
+    )
+
+    create_sidebar_button(
+        sidebar,
+        "Dashboard",
+        lambda: return_to_dashboard(
+            root,
+            user
+        )
+    )
+
+    create_sidebar_button(
+    sidebar,
+    "◦  My Training",
+    lambda: (
+        root.destroy(),
+        open_my_training_page(user)
+        )
+    )
+
+    create_sidebar_button(
+        sidebar,
+        "◦  Available Modules",
+        lambda: None,
+        selected=True
+    )
+
+    create_sidebar_button(
+        sidebar,
+        "◦  My Progress",
+        lambda: messagebox.showinfo(
+            "My Progress",
+            "The My Progress page will be connected separately.",
+            parent=root
+        )
+    )
+
+    create_sidebar_button(
+        sidebar,
+        "◦  Achievements",
+        lambda: messagebox.showinfo(
+            "Achievements",
+            "The Achievements page will be connected separately.",
+            parent=root
+        )
+    )
+
+    logout_button = tk.Button(
+        sidebar,
+        text="↪  Logout",
+        command=lambda: logout(root),
+        font=("Arial", 10),
+        foreground=TEXT_COLOUR,
+        background=SIDEBAR_COLOUR,
+        activeforeground=PRIMARY_PURPLE,
+        activebackground=SIDEBAR_COLOUR,
+        relief="flat",
+        borderwidth=0,
+        anchor="w",
+        padx=18,
+        pady=9,
+        cursor="hand2"
+    )
+
+    logout_button.pack(
+        side="bottom",
+        fill="x",
+        padx=12,
+        pady=20
+    )
+
+# MAIN CONTENT
+
+    content = tk.Frame(
+        root,
+        background=BACKGROUND_COLOUR
+    )
+
+    content.pack(
+        side="left",
+        fill="both",
+        expand=True,
+        padx=32,
+        pady=28
+    )
+
+    heading = tk.Label(
+        content,
+        text="Available Training Modules",
+        font=("Arial", 20, "bold"),
+        foreground=DARK_PURPLE,
+        background=BACKGROUND_COLOUR
+    )
+
+    heading.pack(
+        anchor="w"
+    )
+
+    subtitle = tk.Label(
+        content,
+        text=(
+            "Explore the cybersecurity training modules "
+            "available on Lock IT Down."
+        ),
+        font=("Arial", 10),
+        foreground=SECONDARY_TEXT_COLOUR,
+        background=BACKGROUND_COLOUR
+    )
+
+    subtitle.pack(
+        anchor="w",
+        pady=(5, 20)
+    )
+
+# LOAD DATABASE INFORMATION
+
+    try:
+
+        courses = get_all_courses()
+
+        enrolments = get_user_enrolments(
+            user.user_id
+        )
+
+    except Exception:
+
+        courses = []
+        enrolments = []
+
+        messagebox.showerror(
+            "Training Error",
+            "The available training modules could not be loaded.",
+            parent=root
+        )
+
+# COURSE GRID
+
+    course_container = tk.Frame(
+        content,
+        background=BACKGROUND_COLOUR
+    )
+
+    course_container.pack(
+        fill="both",
+        expand=True
+    )
+
+    course_container.grid_columnconfigure(
+        0,
+        weight=1
+    )
+
+    course_container.grid_columnconfigure(
+        1,
+        weight=1
+    )
+
+    if not courses:
+
+        empty_label = tk.Label(
+            course_container,
+            text="No training modules are currently available.",
+            font=("Arial", 11),
+            foreground=SECONDARY_TEXT_COLOUR,
+            background=BACKGROUND_COLOUR
+        )
+
+        empty_label.grid(
+            row=0,
+            column=0,
+            columnspan=2,
+            pady=50
+        )
+
+    else:
+
+        for index, course in enumerate(courses):
+
+            course_id = course[0]
+
+            assigned = course_is_assigned(
+                course_id,
+                enrolments
+            )
+
+            card = create_course_card(
+                course_container,
+                root,
+                user,
+                course,
+                assigned
+            )
+
+            row = index // 2
+            column = index % 2
+
+            card.grid(
+                row=row,
+                column=column,
+                sticky="nsew",
+                padx=8,
+                pady=8
+            )
+
+    root.mainloop()
+
 # TRAINING PAGE
 
 def format_training_date(due_date):
@@ -351,7 +585,10 @@ def open_assigned_course(root, user, course_id):
     """
 
     try:
-        course = get_course(course_id)
+        course = next(
+            (item for item in get_all_courses() if item[0] == course_id),
+            None
+        )
 
         if course is None:
             messagebox.showerror(
@@ -364,7 +601,7 @@ def open_assigned_course(root, user, course_id):
         messagebox.showinfo(
             "Training Course",
             (
-                f"{course.title}\n\n"
+                f"{course[1]}\n\n"
                 "The lesson interface for this course will open here "
                 "once the course content page has been implemented."
             ),
@@ -796,238 +1033,4 @@ def open_my_training_page(user):
 
     root.mainloop()
 
-# SIDEBAR
 
-    sidebar = tk.Frame(
-        root,
-        width=190,
-        background=SIDEBAR_COLOUR,
-        highlightbackground=BORDER_COLOUR,
-        highlightthickness=1
-    )
-
-    sidebar.pack(
-        side="left",
-        fill="y"
-    )
-
-    sidebar.pack_propagate(False)
-
-    role_label = tk.Label(
-        sidebar,
-        text="EMPLOYEE",
-        font=("Arial", 11, "bold"),
-        foreground=DARK_PURPLE,
-        background=SIDEBAR_COLOUR
-    )
-
-    role_label.pack(
-        anchor="w",
-        padx=22,
-        pady=(25, 15)
-    )
-
-    create_sidebar_button(
-        sidebar,
-        "Dashboard",
-        lambda: return_to_dashboard(
-            root,
-            user
-        )
-    )
-
-    create_sidebar_button(
-        sidebar,
-        "◦  My Training",
-        lambda: messagebox.showinfo(
-            "My Training",
-            "The My Training page will be connected separately.",
-            parent=root
-        )
-    )
-
-    create_sidebar_button(
-        sidebar,
-        "◦  Available Modules",
-        lambda: None,
-        selected=True
-    )
-
-    create_sidebar_button(
-        sidebar,
-        "◦  My Progress",
-        lambda: messagebox.showinfo(
-            "My Progress",
-            "The My Progress page will be connected separately.",
-            parent=root
-        )
-    )
-
-    create_sidebar_button(
-        sidebar,
-        "◦  Achievements",
-        lambda: messagebox.showinfo(
-            "Achievements",
-            "The Achievements page will be connected separately.",
-            parent=root
-        )
-    )
-
-    logout_button = tk.Button(
-        sidebar,
-        text="↪  Logout",
-        command=lambda: logout(root),
-        font=("Arial", 10),
-        foreground=TEXT_COLOUR,
-        background=SIDEBAR_COLOUR,
-        activeforeground=PRIMARY_PURPLE,
-        activebackground=SIDEBAR_COLOUR,
-        relief="flat",
-        borderwidth=0,
-        anchor="w",
-        padx=18,
-        pady=9,
-        cursor="hand2"
-    )
-
-    logout_button.pack(
-        side="bottom",
-        fill="x",
-        padx=12,
-        pady=20
-    )
-
-# MAIN CONTENT
-
-    content = tk.Frame(
-        root,
-        background=BACKGROUND_COLOUR
-    )
-
-    content.pack(
-        side="left",
-        fill="both",
-        expand=True,
-        padx=32,
-        pady=28
-    )
-
-    heading = tk.Label(
-        content,
-        text="Available Training Modules",
-        font=("Arial", 20, "bold"),
-        foreground=DARK_PURPLE,
-        background=BACKGROUND_COLOUR
-    )
-
-    heading.pack(
-        anchor="w"
-    )
-
-    subtitle = tk.Label(
-        content,
-        text=(
-            "Explore the cybersecurity training modules "
-            "available on Lock IT Down."
-        ),
-        font=("Arial", 10),
-        foreground=SECONDARY_TEXT_COLOUR,
-        background=BACKGROUND_COLOUR
-    )
-
-    subtitle.pack(
-        anchor="w",
-        pady=(5, 20)
-    )
-
-# LOAD DATABASE INFORMATION
-
-    try:
-
-        courses = get_all_courses()
-
-        enrolments = get_user_enrolments(
-            user.user_id
-        )
-
-    except Exception:
-
-        courses = []
-        enrolments = []
-
-        messagebox.showerror(
-            "Training Error",
-            "The available training modules could not be loaded.",
-            parent=root
-        )
-
-# COURSE GRID
-
-    course_container = tk.Frame(
-        content,
-        background=BACKGROUND_COLOUR
-    )
-
-    course_container.pack(
-        fill="both",
-        expand=True
-    )
-
-    course_container.grid_columnconfigure(
-        0,
-        weight=1
-    )
-
-    course_container.grid_columnconfigure(
-        1,
-        weight=1
-    )
-
-    if not courses:
-
-        empty_label = tk.Label(
-            course_container,
-            text="No training modules are currently available.",
-            font=("Arial", 11),
-            foreground=SECONDARY_TEXT_COLOUR,
-            background=BACKGROUND_COLOUR
-        )
-
-        empty_label.grid(
-            row=0,
-            column=0,
-            columnspan=2,
-            pady=50
-        )
-
-    else:
-
-        for index, course in enumerate(courses):
-
-            course_id = course[0]
-
-            assigned = course_is_assigned(
-                course_id,
-                enrolments
-            )
-
-            card = create_course_card(
-                course_container,
-                root,
-                user,
-                course,
-                assigned
-            )
-
-            row = index // 2
-            column = index % 2
-
-            card.grid(
-                row=row,
-                column=column,
-                sticky="nsew",
-                padx=8,
-                pady=8
-            )
-
-    root.mainloop()
