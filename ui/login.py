@@ -128,11 +128,11 @@ def attempt_login(
     login_button,
     status_label,
     root
-):
-    """
-    Validates the form, authenticates the user and opens the correct
-    role-based page.
-    """
+    ):
+    
+    # Validates the form, authenticates the user and opens the correct
+    # role-based page.
+
     clear_status(status_label)
 
     email = email_entry.get().strip()
@@ -161,7 +161,7 @@ def attempt_login(
     )
     root.update_idletasks()
 
-    try:
+    try: 
         user = authenticate_user(
             email,
             password
@@ -171,45 +171,44 @@ def attempt_login(
             set_status(
                 status_label,
                 (
-                    "The email or password is incorrect, or the account "
-                    "is inactive or locked."
+                "The email or password is incorrect, or the account is inactive or locked. "
                 )
             )
 
-            # Clear passwords after an unsuccessful attempt
-            password_entry.delete(0, tk.END)
-            password_entry.focus_set()
-            return
+        # Clear passwords after an unsuccessful attempt
+        password_entry.delete(0, tk.END)
+        password_entry.focus_set()
+        
 
-if user.must_change:
-    from ui.set_password import open_set_password_page
+        if user.must_change:
+            from ui.set_password import open_set_password_page
 
-    messagebox.showinfo(
-        "Password Change Required",
-        (
-            "You must create a new password before accessing "
-            "the platform."
-        ),
-        parent=root
-    )
+        messagebox.showinfo(
+            "Password Change Required",
+            (
+                "You must create a new password before accessing "
+                "the platform."
+            ),
+            parent=root
+        )
 
-    root.destroy()
+        root.destroy()
 
-    open_set_password_page(
-        user,
-        password
-    )
-    return
+        open_set_password_page(
+            user,
+            password
+            )
+   
 
         # The Remember me setting is held by the interface for now.
         # Passwords are never stored by this page.
-        _remember_me = remember_variable.get()
+        remember_me = remember_variable.get()
 
         route_user_to_dashboard(
-            user,
-            root,
-            status_label
-        )
+                user,
+                root,
+                status_label
+            )
 
     except AttributeError as error:
         # Provides a clear development message if the User model does

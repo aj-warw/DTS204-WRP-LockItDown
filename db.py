@@ -601,29 +601,6 @@ def create_course(title, description, duration, points_reward):
 
 def get_course(course_id): # select and return a record of a course
     connection = get_connection()
-
-    def get_all_courses():
-    """
-    Retrieves all available training courses.
-    """
-    connection = get_connection()
-
-    try:
-        cursor = connection.execute("""
-            SELECT
-                course_id,
-                title,
-                description,
-                duration,
-                points_reward
-            FROM course
-            ORDER BY title ASC
-        """)
-
-        return cursor.fetchall()
-
-    finally:
-        connection.close()
     
     try:
         cursor = connection.execute("""
@@ -709,6 +686,31 @@ def delete_course(course_id): # select a course using course ID and delete
 
     finally:
         connection.close()
+
+# retrieve all courses for UI
+
+def get_all_courses():
+    
+    # Retrieves all available training courses.
+
+        connection = get_connection()
+
+        try:
+            cursor = connection.execute("""
+                SELECT
+                    course_id,
+                    title,
+                    description,
+                    duration,
+                    points_reward
+                FROM course
+                ORDER BY title ASC
+            """)
+
+            return cursor.fetchall()
+
+        finally:
+            connection.close()
 
 
 # ------------------------------------------------------ LESSON ----------------------------------------------------------- #
@@ -886,16 +888,15 @@ def get_enrolment(enrolment_id): # select and return a record of an enrolment
     connection = get_connection()
 
     def get_user_enrolments(user_id):
-    """
-    Returns all training enrolments belonging to one user.
+    
+    # Returns all training enrolments belonging to one user.
+    # Course information is included so the UI does not need to perform
+    # a separate database query for every enrolment. 
+        
+        connection = get_connection()
 
-    Course information is included so the UI does not need to perform
-    a separate database query for every enrolment.
-    """
-    connection = get_connection()
-
-    try:
-        cursor = connection.execute("""
+        try:
+            cursor = connection.execute("""
             SELECT
                 enrolment.enrolment_id,
                 enrolment.course_id,
@@ -916,12 +917,12 @@ def get_enrolment(enrolment_id): # select and return a record of an enrolment
                 END,
                 enrolment.due_date ASC
         """,
-        (user_id,))
+            (user_id,))
 
-        return cursor.fetchall()
+            return cursor.fetchall()
 
-    finally:
-        connection.close()
+        finally:
+            connection.close()
 
 
 def get_user_training_summary(user_id):
