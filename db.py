@@ -601,7 +601,7 @@ def create_course(title, description, duration, points_reward):
 
 def get_course(course_id): # select and return a record of a course
     connection = get_connection()
-
+    
     try:
         cursor = connection.execute("""
             SELECT
@@ -686,6 +686,31 @@ def delete_course(course_id): # select a course using course ID and delete
 
     finally:
         connection.close()
+
+# retrieve all courses for UI
+
+def get_all_courses():
+    
+    # Retrieves all available training courses.
+
+        connection = get_connection()
+
+        try:
+            cursor = connection.execute("""
+                SELECT
+                    course_id,
+                    title,
+                    description,
+                    duration,
+                    points_reward
+                FROM course
+                ORDER BY title ASC
+            """)
+
+            return cursor.fetchall()
+
+        finally:
+            connection.close()
 
 
 # ------------------------------------------------------ LESSON ----------------------------------------------------------- #
@@ -859,7 +884,7 @@ def create_enrolment(
 
 # READ
 
-def get_enrolment(enrolment_id): # select and return a record of an enrolment
+def get_enrolment(enrolment_id):
     connection = get_connection()
 
     try:
@@ -875,8 +900,7 @@ def get_enrolment(enrolment_id): # select and return a record of an enrolment
                 completed_at
             FROM enrolment
             WHERE enrolment_id = ?
-        """,
-        (enrolment_id,))
+        """, (enrolment_id,))
 
         returned = cursor.fetchone()
 
@@ -896,6 +920,105 @@ def get_enrolment(enrolment_id): # select and return a record of an enrolment
 
     finally:
         connection.close()
+
+def get_user_enrolments(user_id):
+    connection = get_connection()
+
+    try:
+        cursor = connection.execute("""
+            SELECT
+                enrolment.enrolment_id,
+                enrolment.course_id,
+                course.title,
+                enrolment.due_date,
+                enrolment.status,
+                enrolment.progress_percent,
+                enrolment.completed_at,
+                course.points_reward
+            FROM enrolment
+            JOIN course
+                ON enrolment.course_id = course.course_id
+            WHERE enrolment.user_id = ?
+            ORDER BY
+                CASE
+                    WHEN enrolment.status IN ('Complete', 'Completed') THEN 1
+                    ELSE 0
+                END,
+                enrolment.due_date ASC
+        """, (user_id,))
+
+        return cursor.fetchall()
+
+    finally:
+        connection.close()
+
+def get_user_training_summary(user_id):
+    """
+    Calculates the main training statistics displayed on an employee
+    dashboard.
+    """
+    connection = get_connection()
+
+    try:
+        cursor = connection.execute("""
+            SELECT
+                COUNT(enrolment.enrolment_id),
+                COALESCE(AVG(enrolment.progress_percent), 0),
+                COALESCE(
+                    SUM(
+                        CASE
+                            WHEN enrolment.status IN ('Complete', 'Completed')
+                            THEN course.points_reward
+                            ELSE 0
+                        END
+                    ),
+                    0
+                )
+            FROM enrolment
+            JOIN course
+                ON enrolment.course_id = course.course_id
+            WHERE enrolment.user_id = ?
+        """,
+        (user_id,))
+
+        returned = cursor.fetchone()
+
+        return {
+            "assigned_courses": returned[0],
+            "overall_progress": round(returned[1]),
+            "points": returned[2]
+        }
+
+    finally:
+        connection.close()
+
+
+def get_user_rewards(user_id):
+    """
+    Returns all rewards earned by a user.
+    """
+    connection = get_connection()
+
+    try:
+        cursor = connection.execute("""
+            SELECT
+                reward.badge_name,
+                reward.points_required,
+                userreward.earned_at
+            FROM userreward
+            JOIN reward
+                ON userreward.reward_id = reward.reward_id
+            WHERE userreward.user_id = ?
+            ORDER BY reward.points_required DESC
+        """,
+        (user_id,))
+
+        return cursor.fetchall()
+
+    finally:
+        connection.close()
+    
+    
 
 
 # UPDATE
