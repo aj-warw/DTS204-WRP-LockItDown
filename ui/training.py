@@ -4,6 +4,8 @@ from tkinter import ttk, messagebox
 from db import (
     get_all_courses,
     get_user_enrolments,
+    get_course_lessons,
+    complete_assigned_lesson
 )
 
 BACKGROUND_COLOUR = "#FFFFFF"
@@ -100,8 +102,6 @@ def open_course_details(
 ):
     """
     Displays information about the selected course.
-
-    Later, this can route into the individual course/lesson screen.
     """
 
     course_id = course[0]
@@ -576,44 +576,227 @@ def get_status_colour(status):
 
     return SECONDARY_TEXT_COLOUR
 
-def open_assigned_course(root, user, course_id):
-    """
-    Temporary course-opening function.
-
-    This will be replaced by the dedicated lesson/course page when that
-    page is implemented.
-    """
-
+def open_assigned_course(root, user, course_id, on_progress_change=None):
+    # Load the course, its lessons and the employee's enrolments
     try:
         course = next(
             (item for item in get_all_courses() if item[0] == course_id),
             None
         )
 
-        if course is None:
-            messagebox.showerror(
-                "Course Error",
-                "The selected course could not be found.",
-                parent=root
+        enrolments = get_user_enrolments(user.user_id)
+        lessons = get_course_lessons(course_id)
+
+    except Exception as error:
+        print(f"Could not load course: {error}")
+        messagebox.showerror(
+            "Course Error",
+            "The selected course could not be loaded.",
+            parent=root
+        )
+        return
+
+    if course is None:
+        messagebox.showerror(
+            "Course Error",
+            "Course not found.",
+            parent=root
+        )
+        return
+
+    # Only assigned employees can access this training course
+    if not any(enrolment[1] == course_id for enrolment in enrolments):
+        messagebox.showwarning(
+            "Access Denied",
+            "This course has not been assigned to you.",
+            parent=root
+        )
+        return
+
+    if not lessons:
+        messagebox.showinfo(
+            "No Lessons",
+            "This course does not have any lessons yet.",
+            parent=root
+        )
+        return
+
+    # Open a separate window for the course
+    window = tk.Toplevel(root)
+    window.title(f"Lock IT Down - {course[1]}")
+    window.geometry("900x600")
+    window.minsize(750, 450)
+    window.configure(background=BACKGROUND_COLOUR)
+
+    heading = tk.Label(
+        window,
+        text=course[1],
+        font=("Arial", 20, "bold"),
+        foreground=DARK_PURPLE,
+        background=BACKGROUND_COLOUR
+    )
+    heading.pack(anchor="w", padx=24, pady=(22, 14))
+
+    body = tk.Frame(window, background=BACKGROUND_COLOUR)
+    body.pack(fill="both", expand=True, padx=24, pady=(0, 20))
+
+    # Left side: lesson selection
+    sidebar = tk.Frame(body, background=BACKGROUND_COLOUR)
+    sidebar.pack(side="left", fill="y", padx=(0, 18))
+
+    tk.Label(
+        sidebar,
+        text="Lessons",
+        font=("Arial", 11, "bold"),
+        foreground=TEXT_COLOUR,
+        background=BACKGROUND_COLOUR
+    ).pack(anchor="w", pady=(0, 8))
+
+    lesson_list = tk.Listbox(
+        sidebar,
+        width=31,
+        font=("Arial", 10),
+        selectbackground=PRIMARY_PURPLE,
+        selectforeground="#FFFFFF",
+        exportselection=False
+    )
+    lesson_list.pack(fill="y", expand=True)
+
+    # Right side: lesson content
+    content_frame = tk.Frame(body, background=BACKGROUND_COLOUR)
+    content_frame.pack(side="left", fill="both", expand=True)
+
+    lesson_title = tk.Label(
+        content_frame,
+        font=("Arial", 14, "bold"),
+        foreground=DARK_PURPLE,
+        background=BACKGROUND_COLOUR,
+        wraplength=460,
+        justify="left"
+    )
+    lesson_title.pack(anchor="w", pady=(0, 10))
+
+    lesson_text = tk.Text(
+        content_frame,
+        wrap="word",
+        height=8,
+        font=("Arial", 11),
+        background=BACKGROUND_COLOUR,
+        foreground=TEXT_COLOUR,
+        padx=14,
+        pady=12,
+        relief="solid",
+        borderwidth=1
+    )
+    lesson_text.pack(fill="both", expand=True)
+
+    # Display the selected lesson
+    def show_selected_lesson(event=None):
+        selection = lesson_list.curselection()
+
+        if not selection:
+            return
+
+        lesson = lessons[selection[0]]
+
+        lesson_title.config(text=lesson[1])
+
+        lesson_text.config(state="normal")
+        lesson_text.delete("1.0", tk.END)
+        lesson_text.insert(
+            "1.0",
+            lesson[2] or "No lesson content available."
+        )
+        lesson_text.config(state="disabled")
+
+    # Populate the lesson list
+    for lesson in lessons:
+        lesson_list.insert(
+            tk.END,
+            f"{lesson[3]}. {lesson[1]}"
+        )
+
+    lesson_list.bind(
+        "<<ListboxSelect>>",
+        show_selected_lesson
+    )
+
+    # Display the first lesson automatically
+    lesson_list.selection_set(0)
+    show_selected_lesson()
+
+    # Display the current course progress
+    progress_label = tk.Label(
+        window,
+        text="",
+        font=("Arial", 10, "bold"),
+        foreground=DARK_PURPLE,
+        background=BACKGROUND_COLOUR
+    )
+    progress_label.pack(pady=(0, 8))
+
+    def mark_selected_complete():
+        selection = lesson_list.curselection()
+
+        if not selection:
+            messagebox.showwarning(
+                "No Lesson Selected",
+                "Please select a lesson before marking it complete.",
+                parent=window
             )
             return
 
-        messagebox.showinfo(
-            "Training Course",
-            (
-                f"{course[1]}\n\n"
-                "The lesson interface for this course will open here "
-                "once the course content page has been implemented."
-            ),
-            parent=root
+        lesson_id = lessons[selection[0]][0]
+
+        try:
+
+            result = complete_assigned_lesson(
+                user.user_id,
+                course_id,
+                lesson_id
+            )
+
+        except Exception as error:
+            print(f"Lesson completion error: {error}")
+            messagebox.showerror(
+                "Completion Error",
+                "Could not save lesson progress.",
+                parent=window
+            )
+            return
+
+        progress_label.config(
+            text=f"Course progress: {result['progress']}%"
         )
 
-    except Exception:
-        messagebox.showerror(
-            "Course Error",
-            "The selected course could not be opened.",
-            parent=root
-        )
+        if on_progress_change is not None:
+            on_progress_change(result)
+
+        if result["already_completed"]:
+            messagebox.showinfo(
+                "Already Completed",
+                "You've already completed this lesson.",
+                parent=window
+            )
+        else:
+            messagebox.showinfo(
+                "Lesson Completed",
+                "Your progress has been saved.",
+                parent=window
+            )
+
+    complete_button = tk.Button(
+        window,
+        text="Mark Lesson as Complete",
+        command=mark_selected_complete,
+        font=("Arial", 11, "bold"),
+        foreground="#FFFFFF",
+        background=PRIMARY_PURPLE,
+        padx=20,
+        pady=10,
+        cursor="hand2"
+    )
+    complete_button.pack(pady=(0, 20))
 
 def open_my_training_page(user):
 
@@ -994,13 +1177,7 @@ def open_my_training_page(user):
             course_button = tk.Button(
                 right_section,
                 text=button_text,
-                command=lambda selected_course_id=course_id: (
-                    open_assigned_course(
-                        root,
-                        user,
-                        selected_course_id
-                    )
-                ),
+                command=None,
                 font=("Arial", 9, "bold"),
                 foreground="#FFFFFF",
                 background=PRIMARY_PURPLE,
@@ -1014,6 +1191,45 @@ def open_my_training_page(user):
             )
 
             course_button.pack()
+
+            # Update this course card after a lesson is completed
+            def refresh_card(
+                result,
+                bar=progress_bar,
+                percentage=progress_label,
+                state=status_label,
+                button=course_button
+            ):
+                value = result["progress"]
+
+                bar.config(value=value)
+
+                percentage.config(
+                    text=f"{value}%"
+                )
+
+                state.config(
+                    text=result["status"],
+                    foreground=get_status_colour(result["status"])
+                )
+
+                if value >= 100:
+                    button.config(text="Review Course")
+                elif value > 0:
+                    button.config(text="Continue")
+                else:
+                    button.config(text="Start Course")
+
+            course_button.config(
+                command=lambda selected_course_id=course_id,
+                               callback=refresh_card: open_assigned_course(
+                    root,
+                    user,
+                    selected_course_id,
+                    callback
+                )
+            )
+
 
             course_button.bind(
                 "<Enter>",

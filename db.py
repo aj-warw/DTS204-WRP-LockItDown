@@ -779,6 +779,28 @@ def get_lesson(lesson_id): # select and return a record of a lesson
     finally:
         connection.close()
 
+def get_course_lessons(course_id):
+    # Retrieves all lessons belonging to a course in the correct order
+    connection = get_connection()
+
+    try:
+        cursor = connection.execute("""
+            SELECT
+                lesson_id,
+                title,
+                content,
+                lesson_order
+            FROM lesson
+            WHERE course_id = ?
+            ORDER BY lesson_order ASC, lesson_id ASC
+        """, (course_id,))
+
+        return cursor.fetchall()
+
+    finally:
+        connection.close()
+
+
 
 # UPDATE
 
@@ -1137,6 +1159,96 @@ def get_lesson_progress(enrolment_id, lesson_id):
             lesson_id=returned[1],
             completed_at=date.fromisoformat(returned[2])
         )
+
+    finally:
+        connection.close()
+
+
+def complete_assigned_lesson(user_id, course_id, lesson_id):
+    connection = get_connection()
+
+    try:
+        # Check that the employee is enrolled on this course
+        enrolment = connection.execute("""
+            SELECT enrolment_id, due_date, completed_at
+            FROM enrolment
+            WHERE user_id = ? AND course_id = ?
+        """, (user_id, course_id)).fetchone()
+
+        if enrolment is None:
+            raise ValueError("User is not enrolled on this course")
+
+        enrolment_id, due_date, previous_completion = enrolment
+
+        # Ensure the lesson belongs to the selected course
+        lesson = connection.execute("""
+            SELECT lesson_id
+            FROM lesson
+            WHERE lesson_id = ? AND course_id = ?
+        """, (lesson_id, course_id)).fetchone()
+
+        if lesson is None:
+            raise ValueError("Lesson does not belong to this course")
+
+        # Record completion once only
+        cursor = connection.execute("""
+            INSERT OR IGNORE INTO lessonprogress
+                (enrolment_id, lesson_id, completed_at)
+            VALUES (?, ?, ?)
+        """, (enrolment_id, lesson_id, date.today().isoformat()))
+
+        already_completed = cursor.rowcount == 0
+
+        # Count the total lessons in the course
+        total = connection.execute("""
+            SELECT COUNT(*)
+            FROM lesson
+            WHERE course_id = ?
+        """, (course_id,)).fetchone()[0]
+
+        # Count completed lessons for this enrolment
+        completed = connection.execute("""
+            SELECT COUNT(*)
+            FROM lessonprogress
+            JOIN lesson
+                ON lessonprogress.lesson_id = lesson.lesson_id
+            WHERE lessonprogress.enrolment_id = ?
+              AND lesson.course_id = ?
+        """, (enrolment_id, course_id)).fetchone()[0]
+
+        progress = round((completed / total) * 100)
+
+        today = date.today().isoformat()
+
+        if progress == 100:
+            status = "Complete"
+            completed_at = previous_completion or today
+        elif due_date and due_date < today:
+            status = "Overdue"
+            completed_at = None
+        else:
+            status = "In Progress"
+            completed_at = None
+
+        connection.execute("""
+            UPDATE enrolment
+            SET progress_percent = ?,
+                status = ?,
+                completed_at = ?
+            WHERE enrolment_id = ?
+        """, (progress, status, completed_at, enrolment_id))
+
+        connection.commit()
+
+        return {
+            "progress": progress,
+            "status": status,
+            "already_completed": already_completed
+        }
+
+    except Exception:
+        connection.rollback()
+        raise
 
     finally:
         connection.close()
