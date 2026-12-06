@@ -1708,3 +1708,708 @@ def open_module_content_page(user, course_id):
     display_current_lesson()
 
     root.mainloop()
+
+# ---------------------------------------------------------
+# QUIZ SCREEN
+# ---------------------------------------------------------
+
+QUIZ_PASS_MARK = 70
+
+
+def open_quiz_page(user, course_id, enrolment_id):
+
+    root = tk.Tk()
+
+    root.title("Lock IT Down - Course Quiz")
+    root.geometry("1100x700")
+    root.minsize(950, 620)
+    root.configure(background=BACKGROUND_COLOUR)
+
+    # -----------------------------------------------------
+    # VERIFY ENROLMENT AND LOAD QUESTIONS
+    # -----------------------------------------------------
+
+    try:
+        enrolment = get_user_course_enrolment(
+            user.user_id,
+            course_id
+        )
+
+        questions = get_course_quiz_questions(
+            course_id
+        )
+
+    except Exception:
+        enrolment = None
+        questions = []
+
+        messagebox.showerror(
+            "Quiz Error",
+            "The quiz could not be loaded.",
+            parent=root
+        )
+
+    if enrolment is None or enrolment[0] != enrolment_id:
+
+        messagebox.showerror(
+            "Access Denied",
+            "You do not have access to this course quiz.",
+            parent=root
+        )
+
+        root.destroy()
+        open_my_training_page(user)
+        return
+
+    course_title = enrolment[3]
+    due_date = enrolment[5]
+
+    if not questions:
+
+        messagebox.showinfo(
+            "Quiz Unavailable",
+            "No quiz questions have been added to this course yet.",
+            parent=root
+        )
+
+        root.destroy()
+        open_module_content_page(
+            user,
+            course_id
+        )
+        return
+
+    # Store information that changes while the quiz is running
+    quiz_state = {
+        "current_question_index": 0,
+        "score": 0,
+        "answers": [],
+        "submitted": False
+    }
+
+    # -----------------------------------------------------
+    # SIDEBAR
+    # -----------------------------------------------------
+
+    sidebar = tk.Frame(
+        root,
+        width=190,
+        background=SIDEBAR_COLOUR,
+        highlightbackground=BORDER_COLOUR,
+        highlightthickness=1
+    )
+
+    sidebar.pack(
+        side="left",
+        fill="y"
+    )
+
+    sidebar.pack_propagate(False)
+
+    role_label = tk.Label(
+        sidebar,
+        text="EMPLOYEE",
+        font=("Arial", 11, "bold"),
+        foreground=DARK_PURPLE,
+        background=SIDEBAR_COLOUR
+    )
+
+    role_label.pack(
+        anchor="w",
+        padx=22,
+        pady=(25, 15)
+    )
+
+    create_sidebar_button(
+        sidebar,
+        "Dashboard",
+        lambda: return_to_dashboard(
+            root,
+            user
+        )
+    )
+
+    create_sidebar_button(
+        sidebar,
+        "◦  My Training",
+        lambda: (
+            root.destroy(),
+            open_my_training_page(user)
+        ),
+        selected=True
+    )
+
+    create_sidebar_button(
+        sidebar,
+        "◦  Available Modules",
+        lambda: (
+            root.destroy(),
+            open_available_modules_page(user)
+        )
+    )
+
+    create_sidebar_button(
+        sidebar,
+        "◦  My Progress",
+        lambda: (
+            root.destroy(),
+            open_my_progress_page(user)
+        )
+    )
+
+    create_sidebar_button(
+        sidebar,
+        "◦  Achievements",
+        lambda: messagebox.showinfo(
+            "Achievements",
+            "The Achievements page will be connected separately.",
+            parent=root
+        )
+    )
+
+    logout_button = tk.Button(
+        sidebar,
+        text="↪  Logout",
+        command=lambda: logout(root),
+        font=("Arial", 10),
+        foreground=TEXT_COLOUR,
+        background=SIDEBAR_COLOUR,
+        activeforeground=PRIMARY_PURPLE,
+        activebackground=SIDEBAR_COLOUR,
+        relief="flat",
+        borderwidth=0,
+        anchor="w",
+        padx=18,
+        pady=9,
+        cursor="hand2"
+    )
+
+    logout_button.pack(
+        side="bottom",
+        fill="x",
+        padx=12,
+        pady=20
+    )
+
+    # -----------------------------------------------------
+    # MAIN CONTENT
+    # -----------------------------------------------------
+
+    content = tk.Frame(
+        root,
+        background=BACKGROUND_COLOUR
+    )
+
+    content.pack(
+        side="left",
+        fill="both",
+        expand=True,
+        padx=45,
+        pady=35
+    )
+
+    back_button = tk.Button(
+        content,
+        text="‹ Back to module",
+        command=lambda: (
+            root.destroy(),
+            open_module_content_page(
+                user,
+                course_id
+            )
+        ),
+        font=("Arial", 9),
+        foreground=PRIMARY_PURPLE,
+        background=BACKGROUND_COLOUR,
+        activeforeground=DARK_PURPLE,
+        activebackground=BACKGROUND_COLOUR,
+        relief="flat",
+        borderwidth=0,
+        cursor="hand2"
+    )
+
+    back_button.pack(
+        anchor="w",
+        pady=(0, 15)
+    )
+
+    quiz_heading = tk.Label(
+        content,
+        text=f"{course_title} Quiz",
+        font=("Arial", 20, "bold"),
+        foreground=DARK_PURPLE,
+        background=BACKGROUND_COLOUR
+    )
+
+    quiz_heading.pack(
+        anchor="w",
+        pady=(0, 8)
+    )
+
+    question_number_label = tk.Label(
+        content,
+        text="",
+        font=("Arial", 10, "bold"),
+        foreground=PRIMARY_PURPLE,
+        background=BACKGROUND_COLOUR
+    )
+
+    question_number_label.pack(
+        anchor="w",
+        pady=(0, 8)
+    )
+
+    # -----------------------------------------------------
+    # QUIZ PROGRESS
+    # -----------------------------------------------------
+
+    quiz_progress = ttk.Progressbar(
+        content,
+        orient="horizontal",
+        mode="determinate",
+        maximum=len(questions),
+        value=1,
+        style="Purple.Horizontal.TProgressbar"
+    )
+
+    quiz_progress.pack(
+        fill="x",
+        pady=(0, 25)
+    )
+
+    # -----------------------------------------------------
+    # QUESTION CARD
+    # -----------------------------------------------------
+
+    question_card = tk.Frame(
+        content,
+        background=BACKGROUND_COLOUR,
+        highlightbackground=BORDER_COLOUR,
+        highlightthickness=1
+    )
+
+    question_card.pack(
+        fill="both",
+        expand=True
+    )
+
+    question_text_label = tk.Label(
+        question_card,
+        text="",
+        font=("Arial", 14, "bold"),
+        foreground=TEXT_COLOUR,
+        background=BACKGROUND_COLOUR,
+        justify="left",
+        anchor="w",
+        wraplength=700
+    )
+
+    question_text_label.pack(
+        fill="x",
+        padx=25,
+        pady=(25, 20)
+    )
+
+    options_frame = tk.Frame(
+        question_card,
+        background=BACKGROUND_COLOUR
+    )
+
+    options_frame.pack(
+        fill="both",
+        expand=True,
+        padx=25
+    )
+
+    selected_option_id = tk.IntVar(value=-1)
+
+    option_buttons = []
+
+    # -----------------------------------------------------
+    # STATUS MESSAGE
+    # -----------------------------------------------------
+
+    status_label = tk.Label(
+        content,
+        text="",
+        font=("Arial", 9),
+        foreground="#B42318",
+        background=BACKGROUND_COLOUR,
+        justify="center"
+    )
+
+    status_label.pack(
+        fill="x",
+        pady=(12, 8)
+    )
+
+    # -----------------------------------------------------
+    # SUBMIT BUTTON
+    # -----------------------------------------------------
+
+    submit_button = tk.Button(
+        content,
+        text="Submit Answer",
+        font=("Arial", 10, "bold"),
+        foreground="#FFFFFF",
+        background=PRIMARY_PURPLE,
+        activeforeground="#FFFFFF",
+        activebackground=BUTTON_HOVER_COLOUR,
+        relief="flat",
+        borderwidth=0,
+        padx=24,
+        pady=10,
+        cursor="hand2"
+    )
+
+    submit_button.pack(
+        anchor="e"
+    )
+
+    submit_button.bind(
+        "<Enter>",
+        lambda event: submit_button.config(
+            background=BUTTON_HOVER_COLOUR
+        )
+    )
+
+    submit_button.bind(
+        "<Leave>",
+        lambda event: submit_button.config(
+            background=PRIMARY_PURPLE
+        )
+    )
+
+    # -----------------------------------------------------
+    # QUIZ LOGIC
+    # -----------------------------------------------------
+
+    def get_current_question():
+
+        return questions[
+            quiz_state["current_question_index"]
+        ]
+
+    def get_selected_option():
+
+        selected_id = selected_option_id.get()
+
+        for button_information in option_buttons:
+
+            option = button_information["option"]
+
+            if option.option_id == selected_id:
+                return option
+
+        return None
+
+    def display_question():
+        """
+        Displays the current question and its answer options.
+        """
+
+        quiz_state["submitted"] = False
+        selected_option_id.set(-1)
+        status_label.config(text="")
+
+        current_index = quiz_state["current_question_index"]
+        current_question = get_current_question()
+
+        question_number_label.config(
+            text=(
+                f"Question {current_index + 1} "
+                f"of {len(questions)}"
+            )
+        )
+
+        question_text_label.config(
+            text=current_question.question_text
+        )
+
+        quiz_progress.config(
+            value=current_index + 1
+        )
+
+        # Remove options from the previous question
+        for widget in options_frame.winfo_children():
+            widget.destroy()
+
+        option_buttons.clear()
+
+        try:
+            options = get_question_options(
+                current_question.question_id
+            )
+
+        except Exception:
+            options = []
+
+        if not options:
+
+            status_label.config(
+                text=(
+                    "This question does not have any "
+                    "answer options."
+                )
+            )
+
+            submit_button.config(
+                state="disabled"
+            )
+
+            return
+
+        submit_button.config(
+            state="normal",
+            text="Submit Answer"
+        )
+
+        option_letters = [
+            "A",
+            "B",
+            "C",
+            "D",
+            "E",
+            "F"
+        ]
+
+        for option_index, option in enumerate(options):
+
+            if option_index < len(option_letters):
+                option_letter = option_letters[option_index]
+            else:
+                option_letter = str(option_index + 1)
+
+            option_button = tk.Radiobutton(
+                options_frame,
+                text=(
+                    f"{option_letter}    "
+                    f"{option.option_text}"
+                ),
+                variable=selected_option_id,
+                value=option.option_id,
+                font=("Arial", 10),
+                foreground=TEXT_COLOUR,
+                background=BACKGROUND_COLOUR,
+                activeforeground=DARK_PURPLE,
+                activebackground=LIGHT_PURPLE,
+                selectcolor=LIGHT_PURPLE,
+                justify="left",
+                anchor="w",
+                wraplength=680,
+                indicatoron=True,
+                padx=12,
+                pady=9,
+                cursor="hand2"
+            )
+
+            option_button.pack(
+                fill="x",
+                pady=4
+            )
+
+            option_buttons.append({
+                "button": option_button,
+                "option": option
+            })
+
+    def finish_quiz():
+        """
+        Calculates and records the quiz result.
+        """
+
+        total_questions = len(questions)
+        score = quiz_state["score"]
+
+        percentage = round(
+            (score / total_questions) * 100
+        )
+
+        if percentage >= QUIZ_PASS_MARK:
+            result = "Passed"
+            enrolment_status = "Completed"
+            completed_at = date.today().isoformat()
+            enrolment_progress = 100
+
+        else:
+            result = "Failed"
+            enrolment_status = "In Progress"
+            completed_at = None
+            enrolment_progress = 100
+
+        try:
+            quiz_attempt_id = create_quiz_attempt(
+                enrolment_id,
+                score,
+                total_questions,
+                percentage,
+                result,
+                date.today().isoformat()
+            )
+
+            enrolment_updated = update_enrolment(
+                enrolment_id,
+                due_date,
+                enrolment_status,
+                enrolment_progress,
+                completed_at
+            )
+
+            if not quiz_attempt_id or not enrolment_updated:
+                raise RuntimeError(
+                    "The quiz result could not be saved"
+                )
+
+        except Exception:
+
+            messagebox.showerror(
+                "Quiz Result Error",
+                (
+                    "Your quiz result could not be saved. "
+                    "Please try again."
+                ),
+                parent=root
+            )
+
+            submit_button.config(
+                state="normal",
+                text="Submit Answer"
+            )
+
+            return
+
+        root.destroy()
+
+        open_quiz_result_page(
+            user=user,
+            course_id=course_id,
+            score=score,
+            total=total_questions,
+            percentage=percentage,
+            result=result,
+            answers=quiz_state["answers"]
+        )
+
+    def submit_answer():
+        """
+        Checks the selected answer and advances the quiz.
+        """
+
+        if quiz_state["submitted"]:
+            return
+
+        selected_option = get_selected_option()
+
+        if selected_option is None:
+
+            status_label.config(
+                text=(
+                    "Please select an answer before "
+                    "continuing."
+                )
+            )
+
+            return
+
+        current_question = get_current_question()
+
+        quiz_state["submitted"] = True
+
+        try:
+            answer_is_correct = current_question.check_answer(
+                selected_option
+            )
+
+        except ValueError:
+            status_label.config(
+                text=(
+                    "The selected answer does not belong "
+                    "to this question."
+                )
+            )
+
+            quiz_state["submitted"] = False
+            return
+
+        if answer_is_correct:
+            quiz_state["score"] += 1
+
+        quiz_state["answers"].append({
+            "question": current_question.question_text,
+            "selected_answer": selected_option.option_text,
+            "correct": answer_is_correct
+        })
+
+        # Disable the answer options to prevent the answer changing
+        for button_information in option_buttons:
+
+            button_information["button"].config(
+                state="disabled"
+            )
+
+        if answer_is_correct:
+            status_label.config(
+                text="Correct answer.",
+                foreground="#067647"
+            )
+        else:
+            status_label.config(
+                text="Incorrect answer.",
+                foreground="#B42318"
+            )
+
+        if (
+            quiz_state["current_question_index"]
+            == len(questions) - 1
+        ):
+            submit_button.config(
+                text="View Result"
+            )
+        else:
+            submit_button.config(
+                text="Next Question"
+            )
+
+        # Change the button action after checking the answer
+        submit_button.config(
+            command=continue_quiz
+        )
+
+    def continue_quiz():
+        """
+        Opens the next question or finishes the quiz.
+        """
+
+        if (
+            quiz_state["current_question_index"]
+            < len(questions) - 1
+        ):
+
+            quiz_state["current_question_index"] += 1
+            submit_button.config(
+                command=submit_answer
+            )
+
+            display_question()
+
+        else:
+            submit_button.config(
+                state="disabled",
+                text="Saving Result..."
+            )
+
+            root.update_idletasks()
+            finish_quiz()
+
+    submit_button.config(
+        command=submit_answer
+    )
+
+    root.bind(
+        "<Return>",
+        lambda event: submit_button.invoke()
+    )
+
+    display_question()
+
+    root.mainloop()
