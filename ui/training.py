@@ -586,12 +586,12 @@ def get_status_colour(status):
     return SECONDARY_TEXT_COLOUR
 
 def open_assigned_course(root, user, course_id):
-    """
-    Temporary course-opening function.
+    root.destroy()
 
-    This will be replaced by the dedicated lesson/course page when that
-    page is implemented.
-    """
+    open_module_content_page(
+        user,
+        course_id
+    )
 
     try:
         course = next(
@@ -1042,4 +1042,666 @@ def open_my_training_page(user):
 
     root.mainloop()
 
+# ---------------------------------------------------------
+# TRAINING MODULE CONTENT PAGE
+# ---------------------------------------------------------
 
+def open_module_content_page(user, course_id):
+
+    root = tk.Tk()
+
+    root.title("Lock IT Down - Training Module")
+    root.geometry("1100x700")
+    root.minsize(950, 620)
+    root.configure(background=BACKGROUND_COLOUR)
+
+    # -----------------------------------------------------
+    # LOAD COURSE INFORMATION
+    # -----------------------------------------------------
+
+    try:
+        enrolment = get_user_course_enrolment(
+            user.user_id,
+            course_id
+        )
+
+        lessons = get_course_lessons(course_id)
+
+    except Exception:
+        enrolment = None
+        lessons = []
+
+        messagebox.showerror(
+            "Training Error",
+            "The training module could not be loaded.",
+            parent=root
+        )
+
+    # Prevent an employee from opening an unassigned course
+    if enrolment is None:
+        messagebox.showerror(
+            "Access Denied",
+            "This training course has not been assigned to your account.",
+            parent=root
+        )
+
+        root.destroy()
+        open_my_training_page(user)
+        return
+
+    enrolment_id = enrolment[0]
+    course_title = enrolment[3]
+    due_date = enrolment[5]
+    enrolment_status = enrolment[6]
+    completed_at = enrolment[8]
+
+    try:
+        completed_lesson_ids = set(
+            get_completed_lesson_ids(
+                enrolment_id
+            )
+        )
+
+    except Exception:
+        completed_lesson_ids = set()
+
+    page_state = {
+        "current_index": 0,
+        "completed_lesson_ids": completed_lesson_ids,
+        "status": enrolment_status
+    }
+
+    # Resume at the first lesson that has not been completed
+    for lesson_index, lesson in enumerate(lessons):
+
+        lesson_id = lesson[0]
+
+        if lesson_id not in completed_lesson_ids:
+            page_state["current_index"] = lesson_index
+            break
+
+    # -----------------------------------------------------
+    # SIDEBAR
+    # -----------------------------------------------------
+
+    sidebar = tk.Frame(
+        root,
+        width=190,
+        background=SIDEBAR_COLOUR,
+        highlightbackground=BORDER_COLOUR,
+        highlightthickness=1
+    )
+
+    sidebar.pack(
+        side="left",
+        fill="y"
+    )
+
+    sidebar.pack_propagate(False)
+
+    role_label = tk.Label(
+        sidebar,
+        text="EMPLOYEE",
+        font=("Arial", 11, "bold"),
+        foreground=DARK_PURPLE,
+        background=SIDEBAR_COLOUR
+    )
+
+    role_label.pack(
+        anchor="w",
+        padx=22,
+        pady=(25, 15)
+    )
+
+    create_sidebar_button(
+        sidebar,
+        "Dashboard",
+        lambda: return_to_dashboard(
+            root,
+            user
+        )
+    )
+
+    create_sidebar_button(
+        sidebar,
+        "◦  My Training",
+        lambda: (
+            root.destroy(),
+            open_my_training_page(user)
+        ),
+        selected=True
+    )
+
+    create_sidebar_button(
+        sidebar,
+        "◦  Available Modules",
+        lambda: (
+            root.destroy(),
+            open_available_modules_page(user)
+        )
+    )
+
+    create_sidebar_button(
+        sidebar,
+        "◦  My Progress",
+        lambda: (
+            root.destroy(),
+            open_my_progress_page(user)
+        )
+    )
+
+    create_sidebar_button(
+        sidebar,
+        "◦  Achievements",
+        lambda: messagebox.showinfo(
+            "Achievements",
+            "The Achievements page will be connected separately.",
+            parent=root
+        )
+    )
+
+    logout_button = tk.Button(
+        sidebar,
+        text="↪  Logout",
+        command=lambda: logout(root),
+        font=("Arial", 10),
+        foreground=TEXT_COLOUR,
+        background=SIDEBAR_COLOUR,
+        activeforeground=PRIMARY_PURPLE,
+        activebackground=SIDEBAR_COLOUR,
+        relief="flat",
+        borderwidth=0,
+        anchor="w",
+        padx=18,
+        pady=9,
+        cursor="hand2"
+    )
+
+    logout_button.pack(
+        side="bottom",
+        fill="x",
+        padx=12,
+        pady=20
+    )
+
+    # -----------------------------------------------------
+    # MAIN CONTENT
+    # -----------------------------------------------------
+
+    content = tk.Frame(
+        root,
+        background=BACKGROUND_COLOUR
+    )
+
+    content.pack(
+        side="left",
+        fill="both",
+        expand=True,
+        padx=32,
+        pady=28
+    )
+
+    back_button = tk.Button(
+        content,
+        text="‹ Back to modules",
+        command=lambda: (
+            root.destroy(),
+            open_my_training_page(user)
+        ),
+        font=("Arial", 9),
+        foreground=PRIMARY_PURPLE,
+        background=BACKGROUND_COLOUR,
+        activeforeground=DARK_PURPLE,
+        activebackground=BACKGROUND_COLOUR,
+        relief="flat",
+        borderwidth=0,
+        cursor="hand2"
+    )
+
+    back_button.pack(
+        anchor="w",
+        pady=(0, 10)
+    )
+
+    course_heading = tk.Label(
+        content,
+        text=course_title,
+        font=("Arial", 20, "bold"),
+        foreground=DARK_PURPLE,
+        background=BACKGROUND_COLOUR
+    )
+
+    course_heading.pack(
+        anchor="w"
+    )
+
+    lesson_heading = tk.Label(
+        content,
+        text="",
+        font=("Arial", 13, "bold"),
+        foreground=TEXT_COLOUR,
+        background=BACKGROUND_COLOUR
+    )
+
+    lesson_heading.pack(
+        anchor="w",
+        pady=(6, 16)
+    )
+
+    # -----------------------------------------------------
+    # EMPTY COURSE STATE
+    # -----------------------------------------------------
+
+    if not lessons:
+
+        no_lessons_label = tk.Label(
+            content,
+            text="No lessons have been added to this course yet.",
+            font=("Arial", 11),
+            foreground=SECONDARY_TEXT_COLOUR,
+            background=BACKGROUND_COLOUR
+        )
+
+        no_lessons_label.pack(
+            pady=60
+        )
+
+        root.mainloop()
+        return
+
+    # -----------------------------------------------------
+    # PROGRESS
+    # -----------------------------------------------------
+
+    progress_frame = tk.Frame(
+        content,
+        background=BACKGROUND_COLOUR
+    )
+
+    progress_frame.pack(
+        fill="x",
+        pady=(0, 22)
+    )
+
+    progress_title = tk.Label(
+        progress_frame,
+        text="Progress",
+        font=("Arial", 10, "bold"),
+        foreground=TEXT_COLOUR,
+        background=BACKGROUND_COLOUR
+    )
+
+    progress_title.pack(
+        side="left",
+        padx=(0, 12)
+    )
+
+    progress_bar = ttk.Progressbar(
+        progress_frame,
+        orient="horizontal",
+        mode="determinate",
+        maximum=100,
+        style="Purple.Horizontal.TProgressbar"
+    )
+
+    progress_bar.pack(
+        side="left",
+        fill="x",
+        expand=True
+    )
+
+    progress_percentage_label = tk.Label(
+        progress_frame,
+        text="0%",
+        font=("Arial", 10, "bold"),
+        foreground=PRIMARY_PURPLE,
+        background=BACKGROUND_COLOUR
+    )
+
+    progress_percentage_label.pack(
+        side="left",
+        padx=(12, 0)
+    )
+
+    # -----------------------------------------------------
+    # LESSON CONTENT
+    # -----------------------------------------------------
+
+    lesson_body = tk.Frame(
+        content,
+        background=BACKGROUND_COLOUR,
+        highlightbackground=BORDER_COLOUR,
+        highlightthickness=1
+    )
+
+    lesson_body.pack(
+        fill="both",
+        expand=True
+    )
+
+    graphic_panel = tk.Frame(
+        lesson_body,
+        width=235,
+        background=LIGHT_PURPLE
+    )
+
+    graphic_panel.pack(
+        side="left",
+        fill="y",
+        padx=18,
+        pady=18
+    )
+
+    graphic_panel.pack_propagate(False)
+
+    graphic_icon = tk.Label(
+        graphic_panel,
+        text="🛡",
+        font=("Arial", 52),
+        foreground=PRIMARY_PURPLE,
+        background=LIGHT_PURPLE
+    )
+
+    graphic_icon.pack(
+        pady=(50, 8)
+    )
+
+    graphic_title = tk.Label(
+        graphic_panel,
+        text="Security Challenge",
+        font=("Arial", 10, "bold"),
+        foreground=DARK_PURPLE,
+        background=LIGHT_PURPLE
+    )
+
+    graphic_title.pack()
+
+    lesson_content_label = tk.Label(
+        lesson_body,
+        text="",
+        font=("Arial", 11),
+        foreground=TEXT_COLOUR,
+        background=BACKGROUND_COLOUR,
+        justify="left",
+        anchor="nw",
+        wraplength=480
+    )
+
+    lesson_content_label.pack(
+        side="left",
+        fill="both",
+        expand=True,
+        padx=(4, 20),
+        pady=20
+    )
+
+    # -----------------------------------------------------
+    # LESSON NAVIGATION
+    # -----------------------------------------------------
+
+    navigation_frame = tk.Frame(
+        content,
+        background=BACKGROUND_COLOUR
+    )
+
+    navigation_frame.pack(
+        fill="x",
+        pady=(18, 0)
+    )
+
+    previous_button = tk.Button(
+        navigation_frame,
+        text="‹ Previous",
+        font=("Arial", 10, "bold"),
+        foreground=PRIMARY_PURPLE,
+        background=BACKGROUND_COLOUR,
+        activeforeground=DARK_PURPLE,
+        activebackground=BACKGROUND_COLOUR,
+        relief="solid",
+        borderwidth=1,
+        padx=16,
+        pady=8,
+        cursor="hand2"
+    )
+
+    previous_button.pack(
+        side="left"
+    )
+
+    lesson_counter_label = tk.Label(
+        navigation_frame,
+        text="",
+        font=("Arial", 10, "bold"),
+        foreground=SECONDARY_TEXT_COLOUR,
+        background=BACKGROUND_COLOUR
+    )
+
+    lesson_counter_label.pack(
+        side="left",
+        expand=True
+    )
+
+    next_button = tk.Button(
+        navigation_frame,
+        text="Next ›",
+        font=("Arial", 10, "bold"),
+        foreground="#FFFFFF",
+        background=PRIMARY_PURPLE,
+        activeforeground="#FFFFFF",
+        activebackground=BUTTON_HOVER_COLOUR,
+        relief="flat",
+        borderwidth=0,
+        padx=18,
+        pady=8,
+        cursor="hand2"
+    )
+
+    next_button.pack(
+        side="right"
+    )
+
+    next_button.bind(
+        "<Enter>",
+        lambda event: next_button.config(
+            background=BUTTON_HOVER_COLOUR
+        )
+    )
+
+    next_button.bind(
+        "<Leave>",
+        lambda event: next_button.config(
+            background=PRIMARY_PURPLE
+        )
+    )
+
+    # -----------------------------------------------------
+    # PAGE LOGIC
+    # -----------------------------------------------------
+
+    def calculate_progress():
+        """
+        Calculates progress using the number of completed lessons.
+        """
+
+        all_lesson_ids = {
+            lesson[0]
+            for lesson in lessons
+        }
+
+        completed = len(
+            all_lesson_ids
+            & page_state["completed_lesson_ids"]
+        )
+
+        return round(
+            (completed / len(lessons)) * 100
+        )
+
+    def save_current_lesson():
+        """
+        Records the current lesson as completed.
+        """
+
+        current_lesson = lessons[
+            page_state["current_index"]
+        ]
+
+        current_lesson_id = current_lesson[0]
+
+        try:
+            if current_lesson_id not in page_state["completed_lesson_ids"]:
+
+                create_lesson_progress(
+                    enrolment_id,
+                    current_lesson_id,
+                    date.today().isoformat()
+                )
+
+                page_state["completed_lesson_ids"].add(
+                    current_lesson_id
+                )
+
+            new_progress = calculate_progress()
+
+            # Completing the lessons does not complete the entire course.
+            # The quiz result will mark the enrolment as Completed.
+            if page_state["status"].strip().lower() not in (
+                "complete",
+                "completed"
+            ):
+                page_state["status"] = "In Progress"
+
+            updated = update_enrolment(
+                enrolment_id,
+                due_date,
+                page_state["status"],
+                new_progress,
+                completed_at
+            )
+
+            return updated
+
+        except Exception:
+            messagebox.showerror(
+                "Progress Error",
+                "Your lesson progress could not be saved.",
+                parent=root
+            )
+
+            return False
+
+    def display_current_lesson():
+        """
+        Updates the page with the currently selected lesson.
+        """
+
+        current_index = page_state["current_index"]
+        current_lesson = lessons[current_index]
+
+        lesson_title = current_lesson[2]
+        lesson_content = current_lesson[3]
+
+        lesson_heading.config(
+            text=f"Lesson {current_index + 1}: {lesson_title}"
+        )
+
+        lesson_content_label.config(
+            text=lesson_content
+        )
+
+        lesson_counter_label.config(
+            text=(
+                f"{current_index + 1} / "
+                f"{len(lessons)}"
+            )
+        )
+
+        progress = calculate_progress()
+
+        progress_bar.config(
+            value=progress
+        )
+
+        progress_percentage_label.config(
+            text=f"{progress}%"
+        )
+
+        if current_index == 0:
+            previous_button.config(
+                state="disabled"
+            )
+        else:
+            previous_button.config(
+                state="normal"
+            )
+
+        if current_index == len(lessons) - 1:
+            next_button.config(
+                text="Finish Module ›"
+            )
+        else:
+            next_button.config(
+                text="Next ›"
+            )
+
+    def move_to_next_lesson():
+        """
+        Saves the lesson and moves to the next one.
+        """
+
+        saved = save_current_lesson()
+
+        if not saved:
+            return
+
+        if page_state["current_index"] < len(lessons) - 1:
+
+            page_state["current_index"] += 1
+            display_current_lesson()
+
+        else:
+            display_current_lesson()
+
+            messagebox.showinfo(
+                "Module Lessons Complete",
+                (
+                    "You have completed all lessons in this module.\n\n"
+                    "You can now continue to the course quiz."
+                ),
+                parent=root
+            )
+
+            # The Quiz page will replace this when it is created.
+            # Do not mark the enrolment as Completed here.
+
+    def move_to_previous_lesson():
+        """
+        Moves backwards without changing lesson completion.
+        """
+
+        if page_state["current_index"] > 0:
+
+            page_state["current_index"] -= 1
+            display_current_lesson()
+
+    previous_button.config(
+        command=move_to_previous_lesson
+    )
+
+    next_button.config(
+        command=move_to_next_lesson
+    )
+
+    root.bind(
+        "<Left>",
+        lambda event: move_to_previous_lesson()
+    )
+
+    root.bind(
+        "<Right>",
+        lambda event: move_to_next_lesson()
+    )
+
+    display_current_lesson()
+
+    root.mainloop()
