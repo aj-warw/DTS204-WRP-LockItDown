@@ -1268,7 +1268,34 @@ def get_quiz_question(question_id):
     finally:
         connection.close()
 
+def get_course_quiz_questions(course_id): # returns every quiz question for a course
+    connection = get_connection()
 
+    try:
+        cursor = connection.execute("""
+            SELECT
+                question_id,
+                course_id,
+                question_text
+            FROM quizquestion
+            WHERE course_id = ?
+            ORDER BY question_id ASC
+        """,
+        (course_id,))
+
+        returned_questions = cursor.fetchall()
+
+        return [
+            QuizQuestion(
+                question_id=question[0],
+                course_id=question[1],
+                question_text=question[2]
+            )
+            for question in returned_questions
+        ]
+
+    finally:
+        connection.close()    
 # UPDATE
 
 def update_quiz_question(question_id, course_id, question_text):
@@ -1385,6 +1412,36 @@ def get_quiz_option(option_id, question_id):
     finally:
         connection.close()
 
+def get_question_options(question_id): # returns every option belonging to one question
+    connection = get_connection()
+
+    try:
+        cursor = connection.execute("""
+            SELECT
+                option_id,
+                question_id,
+                option_text,
+                is_correct
+            FROM quizoption
+            WHERE question_id = ?
+            ORDER BY option_id ASC
+        """,
+        (question_id,))
+
+        returned_options = cursor.fetchall()
+
+        return [
+            QuizOption(
+                option_id=option[0],
+                question_id=option[1],
+                option_text=option[2],
+                is_correct=bool(option[3])
+            )
+            for option in returned_options
+        ]
+
+    finally:
+        connection.close()
 
 # UPDATE
 
