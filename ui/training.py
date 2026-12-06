@@ -1665,14 +1665,24 @@ def open_module_content_page(user, course_id):
         else:
             display_current_lesson()
 
-            messagebox.showinfo(
+            open_quiz = messagebox.askyesno(
                 "Module Lessons Complete",
-                (
+    (
                     "You have completed all lessons in this module.\n\n"
-                    "You can now continue to the course quiz."
-                ),
-                parent=root
-            )
+                    "Would you like to start the quiz now?"
+    ),
+    parent=root
+)
+
+if open_quiz:
+
+    root.destroy()
+
+    open_quiz_page(
+        user,
+        course_id,
+        enrolment_id
+    )
 
             # The Quiz page will replace this when it is created.
             # Do not mark the enrolment as Completed here.
@@ -1715,6 +1725,40 @@ def open_module_content_page(user, course_id):
 
 QUIZ_PASS_MARK = 70
 
+def open_quiz_result_page(
+    user,
+    course_id,
+    score,
+    total,
+    percentage,
+    result,
+    answers
+):
+    """
+    Temporary result display.
+
+    This will be replaced by the full Quiz Result page.
+    """
+
+    result_root = tk.Tk()
+
+    result_root.withdraw()
+
+    messagebox.showinfo(
+        "Quiz Result",
+        (
+            f"You scored {score} out of {total}.\n\n"
+            f"Percentage: {percentage}%\n"
+            f"Result: {result}"
+        ),
+        parent=result_root
+    )
+
+    result_root.destroy()
+
+    from ui.employee import open_employee_page
+
+    open_employee_page(user)
 
 def open_quiz_page(user, course_id, enrolment_id):
 
