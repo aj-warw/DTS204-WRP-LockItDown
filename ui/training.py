@@ -1,9 +1,18 @@
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import messagebox, ttk
+from datetime import date
 
 from db import (
     get_all_courses,
     get_user_enrolments,
+    get_user_training_summary,
+    get_user_rewards,
+    get_course,
+    get_course_lessons,
+    get_user_course_enrolment,
+    get_completed_lesson_ids,
+    create_lesson_progress,
+    update_enrolment
 )
 
 BACKGROUND_COLOUR = "#FFFFFF"
