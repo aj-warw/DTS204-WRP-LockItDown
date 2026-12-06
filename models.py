@@ -217,6 +217,19 @@ class QuizQuestion:
         self.__course_id = course_id
         self.__question_text = question_text
 
+    @property
+def question_id(self):
+    return self.__question_id
+
+
+@property
+def course_id(self):
+    return self.__course_id
+
+
+@property
+def question_text(self):
+    return self.__question_text
     # ---------------------- QUIZQUESTION METHODS ------------------ #
     
     def check_answer(self, quiz_option: "QuizOption"):
@@ -241,6 +254,15 @@ class QuizOption:
     @property
     def question_id(self): 
         return self.__question_id
+
+    @property
+def option_id(self):
+    return self.__option_id
+
+
+@property
+def option_text(self):
+    return self.__option_text
 
     # ---------------------- QUIZOPTION METHODS ------------------ #
 
