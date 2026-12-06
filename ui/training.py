@@ -11,7 +11,10 @@ from db import (
     get_course_lessons,
     get_user_course_enrolment,
     get_completed_lesson_ids,
+    get_course_quiz_questions,
+    get_question_options,
     create_lesson_progress,
+    create_quiz_attempt,
     update_enrolment
 )
 
