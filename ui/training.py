@@ -1725,6 +1725,10 @@ if open_quiz:
 
 QUIZ_PASS_MARK = 70
 
+# ---------------------------------------------------------
+# QUIZ RESULT / FEEDBACK PAGE
+# ---------------------------------------------------------
+
 def open_quiz_result_page(
     user,
     course_id,
@@ -1734,27 +1738,698 @@ def open_quiz_result_page(
     result,
     answers
 ):
-    """
-    Temporary result display.
 
-    This will be replaced by the full Quiz Result page.
-    """
+    root = tk.Tk()
 
-    result_root = tk.Tk()
+    root.title("Lock IT Down - Quiz Result")
+    root.geometry("1100x700")
+    root.minsize(950, 620)
+    root.configure(background=BACKGROUND_COLOUR)
 
-    result_root.withdraw()
+    passed = result.strip().lower() == "passed"
 
-    messagebox.showinfo(
-        "Quiz Result",
-        (
-            f"You scored {score} out of {total}.\n\n"
-            f"Percentage: {percentage}%\n"
-            f"Result: {result}"
-        ),
-        parent=result_root
+    if passed:
+        result_colour = "#067647"
+        result_background = "#ECFDF3"
+        result_icon = "✓"
+        result_heading = "Well Done!"
+        result_message = (
+            "You passed the quiz and completed this training course."
+        )
+
+    else:
+        result_colour = "#B42318"
+        result_background = "#FEF3F2"
+        result_icon = "!"
+        result_heading = "Keep Learning"
+        result_message = (
+            "You did not reach the pass mark this time. "
+            "Review the feedback and try the quiz again."
+        )
+
+    # -----------------------------------------------------
+    # SIDEBAR
+    # -----------------------------------------------------
+
+    sidebar = tk.Frame(
+        root,
+        width=190,
+        background=SIDEBAR_COLOUR,
+        highlightbackground=BORDER_COLOUR,
+        highlightthickness=1
     )
 
-    result_root.destroy()
+    sidebar.pack(
+        side="left",
+        fill="y"
+    )
+
+    sidebar.pack_propagate(False)
+
+    role_label = tk.Label(
+        sidebar,
+        text="EMPLOYEE",
+        font=("Arial", 11, "bold"),
+        foreground=DARK_PURPLE,
+        background=SIDEBAR_COLOUR
+    )
+
+    role_label.pack(
+        anchor="w",
+        padx=22,
+        pady=(25, 15)
+    )
+
+    create_sidebar_button(
+        sidebar,
+        "Dashboard",
+        lambda: return_to_dashboard(
+            root,
+            user
+        )
+    )
+
+    create_sidebar_button(
+        sidebar,
+        "◦  My Training",
+        lambda: (
+            root.destroy(),
+            open_my_training_page(user)
+        ),
+        selected=True
+    )
+
+    create_sidebar_button(
+        sidebar,
+        "◦  Available Modules",
+        lambda: (
+            root.destroy(),
+            open_available_modules_page(user)
+        )
+    )
+
+    create_sidebar_button(
+        sidebar supplied,
+        "◦  My Progress",
+        lambda: (
+            root.destroy(),
+            open_my_progress_page(user)
+        )
+    )
+
+    create_sidebar_button(
+        sidebar,
+        "◦  Achievements",
+        lambda: messagebox.showinfo(
+            "Achievements",
+            "The Achievements page will be connected separately.",
+            parent=root
+        )
+    )
+
+    logout_button = tk.Button(
+        sidebar,
+        text="↪  Logout",
+        command=lambda: logout(root),
+        font=("Arial", 10),
+        foreground=TEXT_COLOUR,
+        background=SIDEBAR_COLOUR,
+        activeforeground=PRIMARY_PURPLE,
+        activebackground=SIDEBAR_COLOUR,
+        relief="flat",
+        borderwidth=0,
+        anchor="w",
+        padx=18,
+        pady=9,
+        cursor="hand2"
+    )
+
+    logout_button.pack(
+        side="bottom",
+        fill="x",
+        padx=12,
+        pady=20
+    )
+
+    # -----------------------------------------------------
+    # MAIN CONTENT
+    # -----------------------------------------------------
+
+    content = tk.Frame(
+        root,
+        background=BACKGROUND_COLOUR
+    )
+
+    content.pack(
+        side="left",
+        fill="both",
+        expand=True,
+        padx=45,
+        pady=30
+    )
+
+    # -----------------------------------------------------
+    # RESULT ICON
+    # -----------------------------------------------------
+
+    icon_frame = tk.Frame(
+        content,
+        width=75,
+        height=75,
+        background=result_colour
+    )
+
+    icon_frame.pack(
+        pady=(0, 12)
+    )
+
+    icon_frame.pack_propagate(False)
+
+    result_icon_label = tk.Label(
+        icon_frame,
+        text=result_icon,
+        font=("Arial", 34, "bold"),
+        foreground="#FFFFFF",
+        background=result_colour
+    )
+
+    result_icon_label.place(
+        relx=0.5,
+        rely=0.5,
+        anchor="center"
+    )
+
+    # -----------------------------------------------------
+    # RESULT HEADING
+    # -----------------------------------------------------
+
+    heading_label = tk.Label(
+        content,
+        text=result_heading,
+        font=("Arial", 24, "bold"),
+        foreground=result_colour,
+        background=BACKGROUND_COLOUR
+    )
+
+    heading_label.pack()
+
+    score_label = tk.Label(
+        content,
+        text=f"You scored {score} out of {total}",
+        font=("Arial", 15, "bold"),
+        foreground=TEXT_COLOUR,
+        background=BACKGROUND_COLOUR
+    )
+
+    score_label.pack(
+        pady=(8, 4)
+    )
+
+    result_label = tk.Label(
+        content,
+        text=f"Result: {result}",
+        font=("Arial", 11, "bold"),
+        foreground=result_colour,
+        background=BACKGROUND_COLOUR
+    )
+
+    result_label.pack()
+
+    percentage_label = tk.Label(
+        content,
+        text=f"{percentage}%",
+        font=("Arial", 20, "bold"),
+        foreground=PRIMARY_PURPLE,
+        background=BACKGROUND_COLOUR
+    )
+
+    percentage_label.pack(
+        pady=(7, 4)
+    )
+
+    result_message_label = tk.Label(
+        content,
+        text=result_message,
+        font=("Arial", 10),
+        foreground=SECONDARY_TEXT_COLOUR,
+        background=BACKGROUND_COLOUR,
+        justify="center",
+        wraplength=650
+    )
+
+    result_message_label.pack(
+        pady=(0, 18)
+    )
+
+    # -----------------------------------------------------
+    # FEEDBACK
+    # -----------------------------------------------------
+
+    feedback_frame = tk.Frame(
+        content,
+        background=result_background,
+        highlightbackground=result_colour,
+        highlightthickness=1
+    )
+
+    feedback_frame.pack(
+        fill="x",
+        pady=(0, 20)
+    )
+
+    feedback_heading = tk.Label(
+        feedback_frame,
+        text="Feedback",
+        font=("Arial", 11, "bold"),
+        foreground=result_colour,
+        background=result_background
+    )
+
+    feedback_heading.pack(
+        anchor="w",
+        padx=18,
+        pady=(13, 5)
+    )
+
+    if percentage == 100:
+        feedback_text = (
+            "Excellent work. You answered every question correctly and "
+            "demonstrated a strong understanding of the course content."
+        )
+
+    elif passed:
+        feedback_text = (
+            "Good work. You passed the quiz and demonstrated a sound "
+            "understanding of the course. Review any incorrect answers "
+            "to strengthen your knowledge."
+        )
+
+    elif percentage >= 50:
+        feedback_text = (
+            "You are close to the required pass mark. Review the answers "
+            "you missed and revisit the relevant lessons before trying again."
+        )
+
+    else:
+        feedback_text = (
+            "Some important areas need further review. Return to the module, "
+            "read through each lesson again and then retake the quiz."
+        )
+
+    feedback_label = tk.Label(
+        feedback_frame,
+        text=feedback_text,
+        font=("Arial", 10),
+        foreground=TEXT_COLOUR,
+        background=result_background,
+        justify="left",
+        anchor="w",
+        wraplength=700
+    )
+
+    feedback_label.pack(
+        fill="x",
+        padx=18,
+        pady=(0, 13)
+    )
+
+    def retake_quiz():
+    """
+    Retrieves the enrolment and starts another quiz attempt.
+    """
+
+    try:
+        current_enrolment = get_user_course_enrolment(
+            user.user_id,
+            course_id
+        )
+
+        if current_enrolment is None:
+            messagebox.showerror(
+                "Quiz Error",
+                "The course enrolment could not be found.",
+                parent=root
+            )
+            return
+
+        root.destroy()
+
+        open_quiz_page(
+            user,
+            course_id,
+            current_enrolment[0]
+        )
+
+    except Exception:
+        messagebox.showerror(
+            "Quiz Error",
+            "The quiz could not be restarted.",
+            parent=root
+        )
+
+    # -----------------------------------------------------
+    # BUTTONS
+    # -----------------------------------------------------
+
+    button_frame = tk.Frame(
+        content,
+        background=BACKGROUND_COLOUR
+    )
+
+    button_frame.pack(
+        fill="x"
+    )
+
+    review_button = tk.Button(
+        button_frame,
+        text="Review Answers",
+        font=("Arial", 10, "bold"),
+        foreground=PRIMARY_PURPLE,
+        background=BACKGROUND_COLOUR,
+        activeforeground=DARK_PURPLE,
+        activebackground=LIGHT_PURPLE,
+        relief="solid",
+        borderwidth=1,
+        padx=18,
+        pady=9,
+        cursor="hand2"
+    )
+
+    review_button.pack(
+        side="left"
+    )
+
+    if not passed:
+
+    retake_button = tk.Button(
+        button_frame,
+        text="Retake Quiz",
+        command=retake_quiz,
+        font=("Arial", 10, "bold"),
+        foreground=PRIMARY_PURPLE,
+        background=BACKGROUND_COLOUR,
+        activeforeground=DARK_PURPLE,
+        activebackground=LIGHT_PURPLE,
+        relief="solid",
+        borderwidth=1,
+        padx=18,
+        pady=9,
+        cursor="hand2"
+    )
+
+    retake_button.pack(
+        side="left",
+        padx=(12, 0)
+    )
+    dashboard_button = tk.Button(
+        button_frame,
+        text="Back to Dashboard",
+        command=lambda: return_to_dashboard(
+            root,
+            user
+        ),
+        font=("Arial", 10, "bold"),
+        foreground="#FFFFFF",
+        background=PRIMARY_PURPLE,
+        activeforeground="#FFFFFF",
+        activebackground=BUTTON_HOVER_COLOUR,
+        relief="flat",
+        borderwidth=0,
+        padx=20,
+        pady=10,
+        cursor="hand2"
+    )
+
+    dashboard_button.pack(
+        side="right"
+    )
+
+    dashboard_button.bind(
+        "<Enter>",
+        lambda event: dashboard_button.config(
+            background=BUTTON_HOVER_COLOUR
+        )
+    )
+
+    dashboard_button.bind(
+        "<Leave>",
+        lambda event: dashboard_button.config(
+            background=PRIMARY_PURPLE
+        )
+    )
+
+    # -----------------------------------------------------
+    # ANSWER REVIEW WINDOW
+    # -----------------------------------------------------
+
+    def open_answer_review():
+        """
+        Opens a separate window containing the submitted answers.
+        """
+
+        review_window = tk.Toplevel(root)
+
+        review_window.title(
+            "Lock IT Down - Review Answers"
+        )
+
+        review_window.geometry("760x600")
+        review_window.minsize(650, 500)
+        review_window.configure(
+            background=BACKGROUND_COLOUR
+        )
+
+        review_heading = tk.Label(
+            review_window,
+            text="Review Answers",
+            font=("Arial", 20, "bold"),
+            foreground=DARK_PURPLE,
+            background=BACKGROUND_COLOUR
+        )
+
+        review_heading.pack(
+            anchor="w",
+            padx=28,
+            pady=(24, 4)
+        )
+
+        review_summary = tk.Label(
+            review_window,
+            text=(
+                f"Score: {score}/{total}    "
+                f"Result: {result}"
+            ),
+            font=("Arial", 10),
+            foreground=SECONDARY_TEXT_COLOUR,
+            background=BACKGROUND_COLOUR
+        )
+
+        review_summary.pack(
+            anchor="w",
+            padx=28,
+            pady=(0, 16)
+        )
+
+        # A canvas and scrollbar allow long answer reviews to scroll
+        review_canvas = tk.Canvas(
+            review_window,
+            background=BACKGROUND_COLOUR,
+            highlightthickness=0
+        )
+
+        review_scrollbar = ttk.Scrollbar(
+            review_window,
+            orient="vertical",
+            command=review_canvas.yview
+        )
+
+        review_content = tk.Frame(
+            review_canvas,
+            background=BACKGROUND_COLOUR
+        )
+
+        review_content.bind(
+            "<Configure>",
+            lambda event: review_canvas.configure(
+                scrollregion=review_canvas.bbox("all")
+            )
+        )
+
+        review_canvas.create_window(
+            (0, 0),
+            window=review_content,
+            anchor="nw"
+        )
+
+        review_canvas.configure(
+            yscrollcommand=review_scrollbar.set
+        )
+
+        review_canvas.pack(
+            side="left",
+            fill="both",
+            expand=True,
+            padx=(28, 0),
+            pady=(0, 20)
+        )
+
+        review_scrollbar.pack(
+            side="right",
+            fill="y",
+            padx=(0, 20),
+            pady=(0, 20)
+        )
+
+        if not answers:
+
+            empty_label = tk.Label(
+                review_content,
+                text="No submitted answers are available.",
+                font=("Arial", 10),
+                foreground=SECONDARY_TEXT_COLOUR,
+                background=BACKGROUND_COLOUR
+            )
+
+            empty_label.pack(
+                pady=30
+            )
+
+        else:
+
+            for answer_index, answer in enumerate(
+                answers,
+                start=1
+            ):
+
+                answer_correct = answer.get(
+                    "correct",
+                    False
+                )
+
+                if answer_correct:
+                    answer_colour = "#067647"
+                    answer_background = "#ECFDF3"
+                    answer_status = "Correct"
+                else:
+                    answer_colour = "#B42318"
+                    answer_background = "#FEF3F2"
+                    answer_status = "Incorrect"
+
+                answer_card = tk.Frame(
+                    review_content,
+                    background=answer_background,
+                    highlightbackground=answer_colour,
+                    highlightthickness=1
+                )
+
+                answer_card.pack(
+                    fill="x",
+                    pady=(0, 12)
+                )
+
+                question_label = tk.Label(
+                    answer_card,
+                    text=(
+                        f"{answer_index}. "
+                        f"{answer.get('question', '')}"
+                    ),
+                    font=("Arial", 10, "bold"),
+                    foreground=TEXT_COLOUR,
+                    background=answer_background,
+                    justify="left",
+                    anchor="w",
+                    wraplength=620
+                )
+
+                question_label.pack(
+                    fill="x",
+                    padx=15,
+                    pady=(12, 6)
+                )
+
+                submitted_answer_label = tk.Label(
+                    answer_card,
+                    text=(
+                        "Your answer: "
+                        f"{answer.get('selected_answer', '')}"
+                    ),
+                    font=("Arial", 9),
+                    foreground=TEXT_COLOUR,
+                    background=answer_background,
+                    justify="left",
+                    anchor="w",
+                    wraplength=620
+                )
+
+                submitted_answer_label.pack(
+                    fill="x",
+                    padx=15,
+                    pady=2
+                )
+
+                if not answer_correct:
+
+                    correct_answer_label = tk.Label(
+                        answer_card,
+                        text=(
+                            "Correct answer: "
+                            f"{answer.get('correct_answer', '')}"
+                        ),
+                        font=("Arial", 9, "bold"),
+                        foreground="#067647",
+                        background=answer_background,
+                        justify="left",
+                        anchor="w",
+                        wraplength=620
+                    )
+
+                    correct_answer_label.pack(
+                        fill="x",
+                        padx=15,
+                        pady=2
+                    )
+
+                answer_status_label = tk.Label(
+                    answer_card,
+                    text=answer_status,
+                    font=("Arial", 9, "bold"),
+                    foreground=answer_colour,
+                    background=answer_background
+                )
+
+                answer_status_label.pack(
+                    anchor="w",
+                    padx=15,
+                    pady=(5, 12)
+                )
+
+        close_button = tk.Button(
+            review_window,
+            text="Close Review",
+            command=review_window.destroy,
+            font=("Arial", 10, "bold"),
+            foreground="#FFFFFF",
+            background=PRIMARY_PURPLE,
+            activeforeground="#FFFFFF",
+            activebackground=BUTTON_HOVER_COLOUR,
+            relief="flat",
+            borderwidth=0,
+            padx=20,
+            pady=8,
+            cursor="hand2"
+        )
+
+        close_button.place(
+            relx=0.95,
+            rely=0.95,
+            anchor="se"
+        )
+
+    review_button.config(
+        command=open_answer_review
+    )
+
+    root.mainloop()
 
     from ui.employee import open_employee_page
 
@@ -2334,6 +3009,16 @@ def open_quiz_page(user, course_id, enrolment_id):
             answers=quiz_state["answers"]
         )
 
+    def get_correct_answer_text():
+        for button_information in option_buttons:
+
+            option = button_information["option"]
+
+            if option.is_correct:
+                return option.option_text
+
+        return "No correct answer has been configured."
+    
     def submit_answer():
         """
         Checks the selected answer and advances the quiz.
@@ -2378,11 +3063,12 @@ def open_quiz_page(user, course_id, enrolment_id):
         if answer_is_correct:
             quiz_state["score"] += 1
 
-        quiz_state["answers"].append({
+           quiz_state["answers"].append({
             "question": current_question.question_text,
             "selected_answer": selected_option.option_text,
+            "correct_answer": get_correct_answer_text(),
             "correct": answer_is_correct
-        })
+})
 
         # Disable the answer options to prevent the answer changing
         for button_information in option_buttons:
