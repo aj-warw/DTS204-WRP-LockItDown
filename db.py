@@ -780,6 +780,27 @@ def get_lesson(lesson_id): # select and return a record of a lesson
         connection.close()
 
 
+def get_course_lessons(course_id): # returns every lesson belonging to a course
+    connection = get_connection()
+
+    try:
+        cursor = connection.execute("""
+            SELECT
+                lesson_id,
+                course_id,
+                title,
+                content,
+                lesson_order
+            FROM lesson
+            WHERE course_id = ?
+            ORDER BY lesson_order ASC
+        """,
+        (course_id,))
+
+        return cursor.fetchall()
+
+    finally:
+        connection.close()
 # UPDATE
 
 def update_lesson(
@@ -1017,8 +1038,37 @@ def get_user_rewards(user_id):
 
     finally:
         connection.close()
-    
-    
+
+def get_user_course_enrolment(user_id, course_id): # retrieves one users enrolment for a course
+    connection = get_connection()
+
+    try:
+        cursor = connection.execute("""
+            SELECT
+                enrolment.enrolment_id,
+                enrolment.user_id,
+                enrolment.course_id,
+                course.title,
+                enrolment.assigned_by,
+                enrolment.due_date,
+                enrolment.status,
+                enrolment.progress_percent,
+                enrolment.completed_at
+            FROM enrolment
+            JOIN course
+                ON enrolment.course_id = course.course_id
+            WHERE enrolment.user_id = ?
+            AND enrolment.course_id = ?
+        """,
+        (
+            user_id,
+            course_id
+        ))
+
+        return cursor.fetchone()
+
+    finally:
+        connection.close()
 
 
 # UPDATE
@@ -1141,7 +1191,25 @@ def get_lesson_progress(enrolment_id, lesson_id):
     finally:
         connection.close()
 
+def get_completed_lesson_ids(enrolment_id): # returns all completed lesson ids for an enrolment
+    connection = get_connection()
 
+    try:
+        cursor = connection.execute("""
+            SELECT lesson_id
+            FROM lessonprogress
+            WHERE enrolment_id = ?
+            ORDER BY completed_at ASC
+        """,
+        (enrolment_id,))
+
+        return [
+            row[0]
+            for row in cursor.fetchall()
+        ]
+
+    finally:
+        connection.close()
 # ------------------------------------------------------ QUIZQUESTION ----------------------------------------------------------- #
 
 # CREATE
